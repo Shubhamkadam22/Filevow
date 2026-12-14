@@ -3,7 +3,7 @@
 
 #define AppName "FileVow"
 #ifndef AppVersion
-  #define AppVersion "0.1.3"
+  #define AppVersion "0.1.4"
 #endif
 
 [Setup]
@@ -54,3 +54,16 @@ Filename: "{cmd}"; Parameters: "/C taskkill /IM FileVow.exe /F"; Flags: runhidde
 
 [Messages]
 FinishedLabel=FileVow is installed. Open it, create your account and choose the folders you want to protect. Your records stay in AppData\Local\FileVow, also after uninstalling.
+
+[Code]
+// The background monitor (started at sign-in) has no window, so Windows' Restart Manager
+// can't ask it to close and its files stay locked. Stop it before files are replaced;
+// the installer reopens FileVow at the end and sign-in starts the monitor again.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM FileVow.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(1000);
+  Result := '';
+end;
