@@ -3,7 +3,7 @@
 
 #define AppName "FileVow"
 #ifndef AppVersion
-  #define AppVersion "0.1.4"
+  #define AppVersion "0.1.5"
 #endif
 
 [Setup]
@@ -32,6 +32,11 @@ CloseApplications=yes
 [Tasks]
 Name: "autostart"; Description: "Keep monitoring in the background when I sign in to Windows (recommended)"; GroupDescription: "Monitoring:"
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
+
+[InstallDelete]
+; Remove the previous version's program files first (user data lives in %LOCALAPPDATA%\FileVow
+; and is untouched), so no stale dashboard files from an older release are left behind.
+Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
 Source: "build\dist\FileVow\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
