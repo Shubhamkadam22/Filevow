@@ -107,6 +107,13 @@ class BaselineOut(BaseModel):
     unreadable: list[str]
 
 
+class UnprotectOut(BaseModel):
+    path: str
+    files: int
+    closed_changes: int
+    deleted_backups: int
+
+
 class FileOut(BaseModel):
     id: int
     file_path: str

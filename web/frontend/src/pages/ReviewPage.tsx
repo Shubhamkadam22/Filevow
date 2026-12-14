@@ -89,7 +89,7 @@ export function ReviewPage() {
           setChecked(new Set());
           const skippedCount = Object.keys(skipped).length;
           toast(
-            decisions.length > 1 ? `${decisions.length} changes ${pending.kind === "accept" ? "accepted" : "restored"}` : decisions[0]?.message ?? "Done",
+            decisions.length > 1 ? `${decisions.length} changes ${pending.kind === "accept" ? "kept" : "undone"}` : decisions[0]?.message ?? "Done",
             skippedCount ? `${skippedCount} skipped: ${Object.values(skipped)[0]}` : undefined,
           );
           if (nextId) navigate(`/review/${nextId}`, { replace: true });
@@ -158,9 +158,9 @@ export function ReviewPage() {
           <span className="sp" />
           {can("user") && (
             <>
-              <button className="btn primary" onClick={() => begin("accept", checkedChanges.filter((c) => c.can_accept))}>Accept</button>
+              <button className="btn primary" onClick={() => begin("accept", checkedChanges.filter((c) => c.can_accept))}>Keep changes</button>
               <button className="btn" disabled={!restorable.length} onClick={() => begin("restore", restorable)}>
-                {restorable.length && restorable.length < checked.size ? `Restore ${restorable.length}` : "Restore"}
+                {restorable.length && restorable.length < checked.size ? `Undo ${restorable.length}` : "Undo changes"}
               </button>
             </>
           )}
@@ -230,13 +230,13 @@ export function ReviewPage() {
           open={pending !== null}
           description={
             pending?.kind === "accept"
-              ? "You're about to approve new content. FileVow will sign it with your baseline key."
+              ? "This version becomes the approved one. FileVow signs it with your key and keeps an encrypted backup."
               : pending?.kind === "quarantine"
-                ? "FileVow keeps an encrypted evidence copy, then removes the file."
-                : "FileVow saves the current file as evidence, then puts back the approved copy from the encrypted vault."
+                ? "FileVow keeps an encrypted evidence copy, then deletes the file."
+                : "FileVow saves the current file as evidence, then puts back the approved copy from the encrypted backup."
           }
           summary={pending && <DecisionSummary pending={pending} />}
-          confirmLabel={`${pending?.kind === "accept" ? "Accept" : pending?.kind === "quarantine" ? "Quarantine" : "Restore"}${pending && pending.changes.length > 1 ? ` ${pending.changes.length}` : ""}`}
+          confirmLabel={`${pending?.kind === "accept" ? "Keep change" : pending?.kind === "quarantine" ? "Delete file" : "Undo change"}${pending && pending.changes.length > 1 ? ` ${pending.changes.length}` : ""}`}
           needsKey={pending?.kind === "accept"}
           busy={decision.isPending}
           error={error}
@@ -253,7 +253,7 @@ function DecisionSummary({ pending }: { pending: PendingDecision }) {
   if (pending.changes.length > 1 || !only) {
     return (
       <>
-        <div><span>{pending.changes.length} files</span><span>{pending.kind === "accept" ? "each gets a new signed version" : "each is restored, evidence kept"}</span></div>
+        <div><span>{pending.changes.length} files</span><span>{pending.kind === "accept" ? "each becomes the approved version" : "each goes back to its approved version"}</span></div>
         <ul>{pending.changes.map((c) => <li key={c.id} className="mono">{c.name}</li>)}</ul>
       </>
     );
@@ -280,18 +280,18 @@ function ReasonDialog({ kind, change, busy, error, onCancel, onConfirm }: {
   const [touched, setTouched] = useState(false);
   const invalid = reason.trim().length < 3;
   return (
-    <Dialog open title={kind === "reject" ? "Mark as false positive" : "Escalate"} onClose={onCancel}
+    <Dialog open title={kind === "reject" ? "Ignore this alert?" : "Check this later?"} onClose={onCancel}
       footer={
         <>
-          <button className="btn primary" form="reason-form" type="submit" disabled={busy}>{busy ? <span className="spinner" /> : kind === "reject" ? "Mark as false positive" : "Escalate"}</button>
+          <button className="btn primary" form="reason-form" type="submit" disabled={busy}>{busy ? <span className="spinner" /> : kind === "reject" ? "Ignore for now" : "Mark to check later"}</button>
           <button className="btn" onClick={onCancel}>Cancel</button>
         </>
       }>
       <form id="reason-form" onSubmit={(e) => { e.preventDefault(); setTouched(true); if (!invalid) onConfirm(reason.trim()); }}>
         <p>
           {kind === "reject"
-            ? `The approved version of ${change?.name} stays as it is. If the file still differs, it will be detected again on the next run.`
-            : `The security team is notified about ${change?.name}. The change stays open.`}
+            ? `Nothing changes. If ${change?.name} is still different at the next check, it will show up again.`
+            : `${change?.name} stays in your list, marked as important, so you can come back to it.`}
         </p>
         <div className={`field ${touched && invalid ? "err" : ""}`}>
           <label htmlFor="reason">Reason (saved in the audit log)</label>
@@ -314,6 +314,15 @@ function LayerTile({ name, ok, sub, fail, na = "Not checked" }: { name: string; 
   );
 }
 
+interface Choice {
+  kind: DecisionKind;
+  key: string;
+  icon: string;
+  style: string;
+  label: string;
+  hint: string;
+}
+
 function ChangePanel({ change, position, canPrev, canNext, onStep, onDecide, canAdmin, canAnalyst }: {
   change: ChangeDetail;
   position: string;
@@ -326,10 +335,32 @@ function ChangePanel({ change, position, canPrev, canNext, onStep, onDecide, can
 }) {
   const [mode, setMode] = useState<"split" | "unified">("split");
   const [onlyChanges, setOnlyChanges] = useState(false);
+  const isNewFile = !change.approved_version;
+  const choices: Choice[] = [
+    ...(canAdmin && change.can_accept ? [{
+      kind: "accept" as const, key: "A", icon: "check", style: "primary",
+      label: isNewFile ? "Keep this file" : "Keep this change",
+      hint: isNewFile ? "You expected this new file. FileVow starts protecting it." : "It was you, or you expected it. This becomes the approved version.",
+    }] : []),
+    ...(canAdmin && change.can_restore ? [{
+      kind: "restore" as const, key: "R", icon: "undo", style: "",
+      label: "Undo change", hint: `Put back approved version ${change.approved_version} from the encrypted backup.`,
+    }] : []),
+    ...(canAdmin && change.can_quarantine ? [{
+      kind: "quarantine" as const, key: "", icon: "trash", style: "danger",
+      label: "Delete file", hint: "Remove this unexpected file. A backup is kept as evidence.",
+    }] : []),
+    ...(canAnalyst ? [
+      { kind: "reject" as const, key: "F", icon: "flag", style: "", label: "Ignore for now",
+        hint: "Close the alert and change nothing. It comes back if the file is still different." },
+      { kind: "escalate" as const, key: "E", icon: "escalate", style: "", label: "Check later",
+        hint: "Keep it in your list, marked as important." },
+    ] : []),
+  ];
   const info = {
     critical: ["crit", "err", "The integrity record was altered or cannot be trusted.", "The approved copy is safe in the encrypted vault. Restoring repairs the record from the signed history."],
     high: ["warn", "warn", change.event_type === "UNKNOWN_FILE_CREATED" ? "A file appeared that was never approved." : "This file changed since it was approved.",
-      change.event_type === "UNKNOWN_FILE_CREATED" ? "Approve it to start protecting it, or quarantine it if nobody expected it." : "Compare it with the approved copy, then accept it if expected or restore the approved version."],
+      change.event_type === "UNKNOWN_FILE_CREATED" ? "Keep it to start protecting it, or delete it if nobody expected it." : "Compare it with the approved copy, then keep the change if you expected it, or undo it."],
     medium: ["info", "info", "Only the file's metadata changed.", "The content still matches. Check whether the new permissions were intended."],
     low: ["info", "info", "Something needs a look.", "Review the details below."],
   }[change.severity];
@@ -347,25 +378,12 @@ function ChangePanel({ change, position, canPrev, canNext, onStep, onDecide, can
       </div>
 
       <div className="toolbar" role="toolbar" aria-label="Decision">
-        {canAdmin && change.can_accept && (
-          <button className="btn primary" title="Accept (A)" onClick={() => onDecide("accept")}>
-            <Icon name="check" />{change.approved_version ? "Accept" : "Approve and protect"}<kbd>A</kbd>
+        {choices.map((choice) => (
+          <button key={choice.kind} className={`btn ${choice.style}`} title={`${choice.hint}${choice.key ? ` (${choice.key})` : ""}`}
+            onClick={() => onDecide(choice.kind)}>
+            <Icon name={choice.icon} />{choice.label}{choice.key && <kbd>{choice.key}</kbd>}
           </button>
-        )}
-        {canAdmin && change.can_restore && (
-          <button className="btn" title="Restore approved version (R)" onClick={() => onDecide("restore")}>
-            <Icon name="undo" />Restore v{change.approved_version}<kbd>R</kbd>
-          </button>
-        )}
-        {canAdmin && change.can_quarantine && (
-          <button className="btn" onClick={() => onDecide("quarantine")}><Icon name="trash" />Quarantine</button>
-        )}
-        {canAnalyst && (
-          <>
-            <button className="btn" title="Mark as false positive (F)" onClick={() => onDecide("reject")}><Icon name="flag" />False positive<kbd>F</kbd></button>
-            <button className="btn danger" title="Escalate (E)" onClick={() => onDecide("escalate")}><Icon name="escalate" />Escalate<kbd>E</kbd></button>
-          </>
-        )}
+        ))}
         {!canAnalyst && <span className="subtle">You have view-only access.</span>}
         <span className="nav-group">
           <span className="subtle">{position}</span>
@@ -374,8 +392,15 @@ function ChangePanel({ change, position, canPrev, canNext, onStep, onDecide, can
         </span>
       </div>
 
+      {choices.length > 0 && (
+        <div className="decide-help" aria-label="What each choice does">
+          {choices.map((choice) => (
+            <div key={choice.kind}><b>{choice.label}</b><span>{choice.hint}</span></div>
+          ))}
+        </div>
+      )}
       {info && <div className={`infobar ${info[0]}`}><Icon name={info[1] ?? "info"} /><div className="grow"><b>{info[2]}</b>{info[3]}</div></div>}
-      {change.review_status === "escalated" && <div className="infobar warn"><Icon name="escalate" /><div className="grow"><b>Escalated.</b>{change.review_reason}</div></div>}
+      {change.review_status === "escalated" && <div className="infobar warn"><Icon name="escalate" /><div className="grow"><b>Marked to check later.</b>{change.review_reason}</div></div>}
 
       <div className="lchecks">
         {(() => {
@@ -427,7 +452,7 @@ function ChangePanel({ change, position, canPrev, canNext, onStep, onDecide, can
       ) : (
         <div className="diff"><div className="metachg"><Icon name="info" /> {change.diff_note}</div></div>
       )}
-      <p className="subtle dfoot">Accepting creates a new signed version and needs your password, an authenticator code and the signing-key passphrase. Restoring first saves the current file as evidence.</p>
+      <p className="subtle dfoot">Keeping a change signs the new version with your key. Undoing first saves the current file as evidence. Every decision is recorded in your audit log.</p>
     </>
   );
 }

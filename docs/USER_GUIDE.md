@@ -91,6 +91,9 @@ encrypted backup copy. Large folders can take a moment.
 - Files you add to a protected folder show up as **Unknown file created**. Approve them
   one at a time, or click **Protect new files** on the folder to protect them all at once.
 - The **on/off switch** pauses monitoring of a folder without forgetting it.
+- **Unprotect** stops protecting a folder or file for good. FileVow asks for your passphrase,
+  then deletes its fingerprints and encrypted backup copies and closes its open alerts.
+  Your files themselves are never touched, and the audit log keeps the history.
 - A folder can be protected by only one workspace at a time.
 
 ## 6. How files are checked
@@ -126,14 +129,15 @@ Then choose what to do:
 
 | Decision | When to use it | What happens |
 |---|---|---|
-| **Accept** | You expected the change (you edited the file yourself). | The current file becomes the new approved version, signed with your key and backed up. |
-| **Restore** | The change shouldn't have happened. | The last approved version is put back. The changed file is kept as encrypted evidence first. |
-| **Quarantine** | An unexpected new file appeared. | An encrypted evidence copy is kept and the file is removed. |
-| **False positive** | Close the alert without touching anything. | If the file is still different, it's reported again at the next check. |
-| **Escalate** | You want to look into it more closely. | Stays open and is marked for attention. |
+| **Keep this change** (*Keep this file* for a new file) | You expected the change (you edited the file yourself). | The current file becomes the new approved version, signed with your key and backed up. |
+| **Undo change** | The change shouldn't have happened. | The last approved version is put back. The changed file is kept as encrypted evidence first. |
+| **Delete file** | An unexpected new file appeared. | An encrypted evidence copy is kept and the file is deleted. |
+| **Ignore for now** | Close the alert without touching anything. | If the file is still different, it's reported again at the next check. |
+| **Check later** | You want to look into it more closely. | Stays in your list, marked as important. |
 
-Every decision asks for a **reason** and is saved in your audit log. Accept, restore and
-quarantine also ask for your signing-key passphrase (and two-step code, if on).
+Every decision asks for a **reason** and is saved in your audit log. Keep, Undo and Delete
+also ask for your passphrase (and two-step code, if on). A short explanation of each
+button is shown right under them.
 
 FileVow **never accepts a change on its own**.
 
@@ -172,7 +176,7 @@ FileVow **never accepts a change on its own**.
 | `Ctrl` `K` | Search files, changes, pages and commands |
 | `Alt` `1`–`8` | Jump between pages |
 | `J` / `K` | Next / previous change in Review changes |
-| `A` `R` `F` `E` | Accept, restore, false positive, escalate |
+| `A` `R` `F` `E` | Keep this change, undo change, ignore for now, check later |
 | `Ctrl` `Shift` `V` | Verify everything now |
 | `?` | Show all shortcuts |
 

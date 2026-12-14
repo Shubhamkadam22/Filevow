@@ -206,7 +206,9 @@ class ReviewService:
         """Remove an unknown file after keeping an encrypted evidence copy."""
         event = self.open_change(change_id)
         if Outcome(event.event_type) is not Outcome.UNKNOWN_FILE_CREATED:
-            raise ReviewError("only unknown files can be quarantined; use restore for protected files")
+            raise ReviewError(
+                "only new, unexpected files can be deleted; use Undo change for protected files"
+            )
         target = Path(event.file_path)
         if not is_within(target, self._monitored_path_for(event).path):
             raise ReviewError("refusing to remove a file outside the monitored folder")
@@ -217,7 +219,7 @@ class ReviewService:
         self._close(event, ReviewStatus.RESTORED, actor_user_id, reason)
         self._audit("FILE_QUARANTINED", event, actor_user_id, reason, evidence=event.evidence.sha256)
         return ReviewResult(
-            event.id, "quarantined", event.file_path, "Removed; an evidence copy is in the vault."
+            event.id, "quarantined", event.file_path, "File deleted. A backup copy is kept as evidence."
         )
 
     def reject(self, change_id: int, *, actor_user_id: int | None, reason: str) -> ReviewResult:
@@ -226,14 +228,19 @@ class ReviewService:
         self._stamp(event, actor_user_id, reason)
         self._reactivate_if_clear(event)
         self._audit("CHANGE_REJECTED", event, actor_user_id, reason)
-        return ReviewResult(event.id, "rejected", event.file_path, "Marked as a false positive.")
+        return ReviewResult(
+            event.id,
+            "rejected",
+            event.file_path,
+            "Alert ignored. If the file is still different, it will show up again.",
+        )
 
     def escalate(self, change_id: int, *, actor_user_id: int | None, reason: str) -> ReviewResult:
         event = self.open_change(change_id)
         event.review_status = ReviewStatus.ESCALATED
         self._stamp(event, actor_user_id, reason)
         self._audit("CHANGE_ESCALATED", event, actor_user_id, reason)
-        return ReviewResult(event.id, "escalated", event.file_path, "Escalated to the security team.")
+        return ReviewResult(event.id, "escalated", event.file_path, "Marked to check later.")
 
     # ------------------------------------------------------------------ helpers
 

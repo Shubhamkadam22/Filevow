@@ -23,6 +23,7 @@ from filevow.api.schemas import (
     PathOut,
     PathUpdateIn,
     RunPoint,
+    UnprotectOut,
 )
 from filevow.api.workspace import mine, owned, owned_baseline
 from filevow.crypto import keys
@@ -42,6 +43,7 @@ from filevow.db.models import (
 from filevow.services import audit, trust
 from filevow.services.baseline import BaselineBuilder, MonitoredPathError, add_monitored_path
 from filevow.services.context import AppContext
+from filevow.services.unprotect import unprotect_path
 
 router = APIRouter(tags=["overview"])
 viewer = require(Role.VIEWER)
@@ -261,6 +263,25 @@ def baseline_path(
     private_key, signing_key = unlock_signing_key(session, ctx, user, body.key_passphrase)
     builder = BaselineBuilder(session, ctx.settings, ctx.vault(), private_key, signing_key, user.id)
     return BaselineOut(**builder.protect(monitored).__dict__)
+
+
+@router.post(
+    "/paths/{path_id}/unprotect",
+    response_model=UnprotectOut,
+    dependencies=[Depends(rate_limit("step-up", 30))],
+)
+def unprotect(
+    path_id: int,
+    body: StepUp,
+    user: User = Depends(owner),
+    session: Session = Depends(get_session),
+    ctx: AppContext = Depends(get_ctx),
+) -> UnprotectOut:
+    """Stop protecting a folder or file. FileVow's records and backups go; the real files stay."""
+    confirm_step_up(session, ctx, user, body)
+    monitored = owned(session, MonitoredPath, path_id, user, "Folder")
+    summary = unprotect_path(session, ctx.vault(), monitored, actor_user_id=user.id)
+    return UnprotectOut(**summary.__dict__)
 
 
 def unlock_signing_key(

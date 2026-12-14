@@ -12,7 +12,8 @@ import { useToast } from "../components/Toast";
 
 type Pending =
   | { kind: "update"; target: MonitoredPath; changes: Partial<{ severity: Severity; enabled: boolean }> }
-  | { kind: "baseline"; target: MonitoredPath };
+  | { kind: "baseline"; target: MonitoredPath }
+  | { kind: "unprotect"; target: MonitoredPath };
 
 export function FoldersPage() {
   const { data: paths = [], isLoading } = usePaths();
@@ -36,6 +37,12 @@ export function FoldersPage() {
       if (pending.kind === "update") {
         await api.patch(`/paths/${pending.target.id}`, { ...proof, ...pending.changes });
         toast("Folder updated");
+      } else if (pending.kind === "unprotect") {
+        const result = await api.post<{ files: number; closed_changes: number }>(`/paths/${pending.target.id}/unprotect`, proof);
+        toast(
+          "No longer protected",
+          `${result.files} file${result.files === 1 ? "" : "s"} unprotected. Your files themselves were not changed.`,
+        );
       } else {
         const result = await api.post<{ created: number; already_protected: number }>(`/paths/${pending.target.id}/baseline`, {
           ...proof,
@@ -98,6 +105,12 @@ export function FoldersPage() {
             <input type="checkbox" checked={path.enabled} disabled={!canEdit} aria-label="Monitoring enabled"
               onChange={(e) => setPending({ kind: "update", target: path, changes: { enabled: e.target.checked } })} />
           </label>
+          {canEdit && (
+            <button className="btn danger" onClick={() => setPending({ kind: "unprotect", target: path })}
+              title="Stop protecting this folder and delete its backups. Your files are not touched.">
+              <Icon name="trash" />Unprotect
+            </button>
+          )}
         </div>
       ))}
 
@@ -107,12 +120,21 @@ export function FoldersPage() {
 
       <StepUpDialog
         open={pending !== null}
+        title={pending?.kind === "unprotect" ? `Unprotect this ${pending.target.is_directory ? "folder" : "file"}?` : undefined}
         description={
           pending?.kind === "baseline"
             ? "Files added to this folder since it was protected will be fingerprinted, backed up and signed with your key."
-            : "Change how this folder is monitored."
+            : pending?.kind === "unprotect"
+              ? "FileVow will stop watching it and delete its fingerprints and encrypted backup copies, so you can't undo changes to these files any more. Your files themselves stay exactly as they are, and the audit log keeps the history."
+              : "Change how this folder is monitored."
         }
-        confirmLabel={pending?.kind === "baseline" ? "Protect new files" : "Save"}
+        summary={pending?.kind === "unprotect" && (
+          <>
+            <div><span>{pending.target.is_directory ? "Folder" : "File"}</span><span className="mono">{pending.target.path}</span></div>
+            <div><span>Protected files</span><span>{pending.target.protected_files.toLocaleString()}</span></div>
+          </>
+        )}
+        confirmLabel={pending?.kind === "baseline" ? "Protect new files" : pending?.kind === "unprotect" ? "Unprotect" : "Save"}
         needsKey={pending?.kind === "baseline"}
         needsReason={false}
         busy={busy}

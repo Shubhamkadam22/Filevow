@@ -312,6 +312,10 @@ body.compact .tr { min-height: 34px; }
 .login-card .db { padding: 28px; }
 .login-card h1 { margin: 12px 0 4px; font-size: 22px; line-height: 30px; font-weight: 600; color: var(--fv-heading); }
 .login-card p { margin: 0 0 18px; color: var(--fv-text-muted); }
+.decide-help { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px 16px; margin: 0 0 14px;
+  padding: 10px 14px; background: var(--card); border: 1px solid var(--stroke); border-radius: 6px; font-size: 12.5px; line-height: 17px; }
+.decide-help b { display: block; font-weight: 600; color: var(--fv-heading); }
+.decide-help span { color: var(--fv-text-muted); }
 .login-card .btn.google { justify-content: center; gap: 10px; height: 40px; font-weight: 600; background: var(--card); text-decoration: none; }
 .login-card .or { display: flex; align-items: center; gap: 10px; margin: 18px 0 6px; color: var(--fv-text-subtle); font-size: 12px; }
 .login-card .or::before, .login-card .or::after { content: ""; flex: 1; border-top: 1px solid var(--stroke); }

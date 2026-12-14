@@ -77,6 +77,7 @@ const TOPICS: Topic[] = [
         <div className="term"><b>Skip files matching</b><span>Patterns for files that change all the time and don't need protecting, such as <span className="mono">*.log</span>, <span className="mono">*.tmp</span> or Office lock files <span className="mono">~$*</span>.</span></div>
         <div className="term"><b>Protect new files</b><span>Files you add to a folder later show up as "Unknown file created". Approve them one by one, or click <i>Protect new files</i> on the folder to protect them all at once.</span></div>
         <div className="term"><b>On/off switch</b><span>Pauses monitoring of a folder without forgetting it.</span></div>
+        <div className="term"><b>Unprotect</b><span>Stops protecting a folder or file for good. FileVow deletes its fingerprints and encrypted backup copies (so changes can no longer be undone), closes its open alerts and asks for your passphrase first. Your files themselves are never touched, and the audit log keeps the history.</span></div>
       </>
     ),
   },
@@ -111,12 +112,12 @@ const TOPICS: Topic[] = [
           what's on disk now. Lines in red were removed, lines in green were added. The four tiles show which safeguard
           raised the alarm.
         </p>
-        <div className="term"><b>Accept</b><span>The change was expected (for example, you edited the file yourself). The current file becomes the new approved version and is signed with your key.</span></div>
-        <div className="term"><b>Restore</b><span>Puts back the last approved version from the encrypted backup. The changed file is kept as evidence first.</span></div>
-        <div className="term"><b>Quarantine</b><span>For a new file nobody expected: FileVow keeps an encrypted evidence copy and removes the file.</span></div>
-        <div className="term"><b>False positive</b><span>Closes the alert without changing anything. If the file is still different, it's reported again at the next check.</span></div>
-        <div className="term"><b>Escalate</b><span>Marks the change for a closer look and keeps it open.</span></div>
-        <p>Accepting, restoring and quarantining always ask for your signing-key passphrase, and every decision is saved in your audit log with the reason you give.</p>
+        <div className="term"><b>Keep this change</b><span>It was you, or you expected it (for example, you edited the file yourself). The current file becomes the new approved version and is signed with your key. For a new file the button says <i>Keep this file</i>.</span></div>
+        <div className="term"><b>Undo change</b><span>Puts back the last approved version from the encrypted backup. The changed file is kept as evidence first.</span></div>
+        <div className="term"><b>Delete file</b><span>For a new file nobody expected: FileVow keeps an encrypted evidence copy and deletes the file.</span></div>
+        <div className="term"><b>Ignore for now</b><span>Closes the alert without changing anything. If the file is still different, it's reported again at the next check.</span></div>
+        <div className="term"><b>Check later</b><span>Keeps the change in your list, marked as important, so you can come back to it.</span></div>
+        <p>Keeping, undoing and deleting always ask for your passphrase, and every decision is saved in your audit log with the reason you give.</p>
       </>
     ),
   },
@@ -193,7 +194,7 @@ const TOPICS: Topic[] = [
         <div className="term"><b><kbd>Ctrl</kbd> <kbd>K</kbd></b><span>Search files, changes, pages and commands.</span></div>
         <div className="term"><b><kbd>Alt</kbd> <kbd>1</kbd>–<kbd>8</kbd></b><span>Jump between pages.</span></div>
         <div className="term"><b><kbd>J</kbd> / <kbd>K</kbd></b><span>Next / previous change in Review changes.</span></div>
-        <div className="term"><b><kbd>A</kbd> <kbd>R</kbd> <kbd>F</kbd> <kbd>E</kbd></b><span>Accept, restore, false positive, escalate.</span></div>
+        <div className="term"><b><kbd>A</kbd> <kbd>R</kbd> <kbd>F</kbd> <kbd>E</kbd></b><span>Keep this change, undo change, ignore for now, check later.</span></div>
       </>
     ),
   },
